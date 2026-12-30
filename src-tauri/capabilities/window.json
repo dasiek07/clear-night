@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "window-buttons",
+  "description": "Lets the Clear Night website move, minimise, maximise and close its own window, nothing else",
+  "windows": ["main"],
+  "local": false,
+  "remote": { "urls": ["https://dasiek07.github.io/clear-night/*"] },
+  "permissions": [
+    "core:window:allow-is-decorated",
+    "core:window:allow-is-maximized",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging"
+  ]
+}

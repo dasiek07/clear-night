@@ -1,0 +1,22 @@
+{
+  "name": "Clear Night",
+  "short_name": "Clear Night",
+  "description": "Weather and stargazing forecast for any place on Earth",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "categories": ["weather"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Tonight", "url": "./#tonight" },
+    { "name": "Sky", "url": "./#sky" },
+    { "name": "Maps", "url": "./#maps" }
+  ]
+}
