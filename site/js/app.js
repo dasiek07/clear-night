@@ -27,12 +27,14 @@ async function load(pl, force) {
     finally { busy.delete(pl.id); }
   })(); busy.set(pl.id, p); return p;
 }
+// the saved forecast is on the screen at once, the new one replaces it when it arrives
+function saved(pl) { try { const raw = read('cn.f.' + pl.id, null); if (!raw || Date.now() - raw.at > 24 * HOUR) return; const d = build(raw, pl, S.model); if (d.hours.length) DATA.set(pl.id, d); } catch (e) {} }
 const slim = r => r; // everything is needed offline; about 150 kB for each place
 
 const msg = (t, btn) => { const m = $('#msg'); m.hidden = !t; m.innerHTML = t ? `<span>${esc(t)}</span>${btn ? `<button>${esc(T(btn))}</button>` : ''}` : ''; if (btn) $('button', m).onclick = () => refresh(true); };
 let turn = 0;
 async function refresh(force) {
-  const my = ++turn, pl = cur; if (!DATA.has(pl.id)) msg(T('Loading the sky over {n}…', { n: pl.name }));
+  const my = ++turn, pl = cur; if (!DATA.has(pl.id)) saved(pl); if (!DATA.has(pl.id)) msg(T('Loading the sky over {n}…', { n: pl.name }));
   if (DATA.has(pl.id)) draw(); else if (['sky', 'maps', 'settings'].includes(view)) draw();
   try { await load(pl, force); if (my !== turn) return; status(); draw(); load(home).then(() => { if (my === turn && view === 'compare') draw(); }).catch(() => {}); }
   catch (e) { if (my === turn) { msg(T('The forecast could not be loaded. Check the internet and try again.'), 'Try again'); $('#v-tonight').classList.toggle('empty', true); } }

@@ -55,7 +55,7 @@ export async function loadForecast(pl) {
 // Which forecast the clouds follow. Automatic: the average of four world models. Checked on 2026-12-30 against 2,106 hourly reports
 // from 81 airports: average cloud error 19 %, one model alone 22 to 29 %. Temperature is best in the local forecast, so it stays.
 export const modelFor = (pl, want = 'auto') => want === 'best' ? null : want === 'auto' ? 'mean' : want;
-const setCloud = (h, c) => { const top = Math.max(h.low, h.mid, h.high); if (top > 0) for (const x of ['low', 'mid', 'high']) h[x] = Math.min(100, Math.round(h[x] * c / top)); else h.high = c; h.cloud = c; };
+const setCloud = (h, c) => { const top = Math.max(h.low, h.mid, h.high); if (top > 0) for (const x of ['low', 'mid', 'high']) h[x] = Math.min(100, Math.round(h[x] * c / top)); else h.high = c; h.cloud = c; if (h.code != null && h.code <= 3) h.code = c > 80 ? 3 : c > 45 ? 2 : c > 20 ? 1 : 0; };
 export function build(raw, pl, want) {
   const mdl = modelFor(pl, want);
   const { m, up, md, air } = raw, H = m.hourly, elev = Math.max(0, m.elevation ?? pl.elev ?? 0);
