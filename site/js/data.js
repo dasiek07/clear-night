@@ -114,7 +114,10 @@ export function nightSummary(hours, n) {
 }
 
 // ---- cities ----
+// the search only knows a name in the language asked for, so names in other alphabets need their own language
+const ALPHABETS = [[/[\u3040-\u30ff]/, ['ja']], [/[\uac00-\ud7af]/, ['ko']], [/[\u4e00-\u9fff]/, ['zh', 'ja']], [/[\u0400-\u04ff]/, ['ru', 'uk', 'bg', 'sr']], [/[\u0370-\u03ff]/, ['el']], [/[\u0590-\u05ff]/, ['he']], [/[\u0600-\u06ff]/, ['ar', 'fa', 'ur']], [/[\u0900-\u097f]/, ['hi', 'mr', 'ne']], [/[\u0980-\u09ff]/, ['bn']], [/[\u0e00-\u0e7f]/, ['th']], [/[\u10a0-\u10ff]/, ['ka']], [/[\u0530-\u058f]/, ['hy']]];
 export async function searchCity(q, lang) {
-  const r = await get(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=10&language=${lang}`, 9000);
+  const ask = l => get(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=10&language=${l}`, 9000);
+  let r = {}; for (const l of (ALPHABETS.find(a => a[0].test(q)) || [0, [lang]])[1]) { r = await ask(l); if ((r.results || []).length) break; }
   return (r.results || []).map(x => ({ id: 'g' + x.id, name: x.name, sub: [x.admin1, x.country].filter(Boolean).join(', '), cc: x.country_code, lat: x.latitude, lon: x.longitude, tz: x.timezone, elev: x.elevation, pop: x.population }));
 }
