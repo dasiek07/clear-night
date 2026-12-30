@@ -47,19 +47,23 @@ export async function loadForecast(pl) {
     calm(`${API}?${at}&hourly=${SURF}&current=${cur}&${days}`),
     calm(`${AIR}?${at}&hourly=pm2_5,pm10,aerosol_optical_depth,dust&past_days=1&forecast_days=7&timeformat=unixtime&timezone=GMT`).catch(() => null)
   ]);
-  const md = await calm(`${API}?${at}&hourly=cloud_cover&models=${MODELS.map(x => x[0])}&${days}`).catch(() => null);
+  const md = await calm(`${API}?${at}&hourly=cloud_cover,temperature_2m,relative_humidity_2m,dew_point_2m,wind_speed_10m&models=${MODELS.map(x => x[0])}&${days}`).catch(() => null);
   const up = await calm(`${API}?${at}&hourly=${lv},total_column_integrated_water_vapour&${days}`).catch(() => null);
   return { m, up, md, air, at: Date.now() };
 }
 
-export function build(raw, pl) {
+// Which forecast the chart follows. Automatic: in North America the Canadian model that the original Clear Sky Chart uses, elsewhere the best local one.
+export const modelFor = (pl, want = 'auto') => want === 'best' ? null : want !== 'auto' ? want : pl.lat > 15 && pl.lat < 75 && pl.lon > -170 && pl.lon < -50 ? 'gem_seamless' : null;
+export function build(raw, pl, want) {
+  const mdl = modelFor(pl, want);
   const { m, up, md, air } = raw, H = m.hourly, elev = Math.max(0, m.elevation ?? pl.elev ?? 0);
   const idx = o => { const x = new Map(); if (o && o.hourly) o.hourly.time.forEach((t, i) => x.set(t, i)); return x; };
   const iu = idx(up), im = idx(md), ia = idx(air), hours = [];
   H.time.forEach((t, i) => {
     const g = k => H[k] ? H[k][i] : null; if (g('cloud_cover') == null) return;
     const h = { t: t * 1000, cloud: g('cloud_cover'), low: g('cloud_cover_low'), mid: g('cloud_cover_mid'), high: g('cloud_cover_high'), temp: g('temperature_2m'), feels: g('apparent_temperature'), rh: g('relative_humidity_2m'), dew: g('dew_point_2m'), pp: g('precipitation_probability'), pr: g('precipitation'), code: g('weather_code'), vis: g('visibility'), wind: g('wind_speed_10m'), wdir: g('wind_direction_10m'), gust: g('wind_gusts_10m') };
-    let j = im.get(t); if (j != null) { h.models = MODELS.map(([k]) => (md.hourly['cloud_cover_' + k] || [])[j] ?? null); h.ecmwf = h.models[0]; const v = h.models.filter(x => x != null); if (v.length > 1) { const a = v.reduce((x, y) => x + y) / v.length; h.spread = Math.sqrt(v.reduce((x, y) => x + (y - a) ** 2, 0) / v.length); h.mean = a; } }
+    let j = im.get(t); if (j != null) { h.models = MODELS.map(([k]) => (md.hourly['cloud_cover_' + k] || [])[j] ?? null); h.ecmwf = h.models[0]; const v = h.models.filter(x => x != null); if (mdl) { const q = k => (md.hourly[k + '_' + mdl] || [])[j]; if (q('cloud_cover') != null) { const c = q('cloud_cover'), top = Math.max(h.low, h.mid, h.high); if (top > 0) for (const x of ['low', 'mid', 'high']) h[x] = Math.min(100, Math.round(h[x] * c / top)); else h.high = c; h.cloud = c; h.temp = q('temperature_2m') ?? h.temp; h.rh = q('relative_humidity_2m') ?? h.rh; h.dew = q('dew_point_2m') ?? h.dew; h.wind = q('wind_speed_10m') ?? h.wind; } }
+      if (v.length > 1) { const a = v.reduce((x, y) => x + y) / v.length; h.spread = Math.sqrt(v.reduce((x, y) => x + (y - a) ** 2, 0) / v.length); h.mean = a; } }
     j = ia.get(t); if (j != null) { h.pm = air.hourly.pm2_5[j]; h.pm10 = air.hourly.pm10[j]; h.aod = air.hourly.aerosol_optical_depth[j]; h.dust = air.hourly.dust[j]; }
     j = iu.get(t); if (j != null) {
       const q = k => (up.hourly[k] || [])[j], p = []; h.vapour = q('total_column_integrated_water_vapour');
@@ -78,7 +82,7 @@ export function build(raw, pl) {
     h.score = score(h); h.clear = isClear(h);
     hours.push(h);
   });
-  return { hours, cur: m.current || null, elev, at: raw.at, offline: !!raw.offline, has: { up: !!up, md: !!md, air: !!air } };
+  return { hours, cur: m.current || null, elev, raw, pl, model: mdl, at: raw.at, offline: !!raw.offline, has: { up: !!up, md: !!md, air: !!air } };
 }
 
 // "Can you open the roof?" The rule the Starfront page uses: no storm, rain chance under 30 %, at most half the sky in cloud.
