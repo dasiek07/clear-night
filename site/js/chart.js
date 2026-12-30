@@ -38,7 +38,7 @@ let st = null; // what is drawn now, for the pointer
 export function drawChart(root, data, pl, home, o) {
   const from = Math.floor((o.now - HOUR) / HOUR) * HOUR, hours = data.hours.filter(h => h.t >= from).slice(0, o.long ? 168 : 85);
   const rows = ROWS.filter(r => r.g !== 'MORE' || o.more), two = offset(o.now, pl.tz) !== offset(o.now, home.tz) && pl.id !== home.id;
-  const box = $('.ck-scroll', root), W = box.clientWidth, rh = innerWidth < 700 ? 20 : innerHeight > innerWidth ? 28 : innerHeight > 940 ? 21 : 18, min = matchMedia('(pointer:coarse)').matches ? 13 : 11, cw = Math.max(min, W / hours.length), w = Math.max(W, cw * hours.length);
+  const box = $('.ck-scroll', root), W = box.clientWidth, rh = innerWidth < 700 ? 20 : innerHeight > innerWidth ? 28 : innerHeight > 1000 ? 25 : innerHeight > 940 ? 21 : 18, min = matchMedia('(pointer:coarse)').matches ? 13 : 11, cw = Math.max(min, W / hours.length), w = Math.max(W, cw * hours.length);
   const gap = 8, head = two ? 62 : 44, y = {}; let Y = head, g0 = rows[0].g; for (const r of rows) { if (r.g !== g0) { Y += gap; g0 = r.g; } y[r.id] = Y; Y += rh; }
   const lab = $('.ck-labels', root); let html = `<span class="ck-day" style="top:0">${esc(T('Local time'))} <i>${utc(offset(o.now, pl.tz))}</i></span>` + (two ? `<span class="ck-day home" style="top:${head - 21}px">${esc(home.name)} <i>${utc(offset(o.now, home.tz))}</i></span>` : '');
   for (const G of ['SKY', 'GROUND', 'MORE']) { const l = rows.filter(r => r.g === G); if (l.length) html += `<b class="ck-g ${G.toLowerCase()}" style="top:${y[l[0].id]}px;height:${l.length * rh - 2}px"><em>${esc(T(G))}</em></b>`; }
