@@ -58,7 +58,7 @@ class Map {
         this.msg = ''; const cov = await this.covered(); if (gen !== this.gen) return; this.cov = cov; if (!cov) await this.forecast(gen); if (gen !== this.gen) return;
       }
       this.rng.max = this.times.length - 1; this.i = this.times.length - 1; if (this.fc) this.i = this.fc.now; this.draw();
-    } catch (e) { if (gen === this.gen) { this.note(T(this.kind === 'sat' ? 'Satellite pictures are not available right now.' : 'The forecast could not be loaded. Check the internet and try again.')); this.out.textContent = ''; } }
+    } catch (e) { if (gen === this.gen) { this.note(T(this.kind === 'sat' ? 'Satellite pictures are not available right now.' : 'The radar is not available right now.')); this.out.textContent = ''; } }
   }
   // is there a radar at the place? The coverage picture is dark where radars do not reach
   async covered() { this.fc = null; try { const z = 6, [x, y] = world(this.pl.lat, this.pl.lon, z), im = await pic(`${this.rv}/v2/coverage/0/256/${z}/${Math.floor(x / 256)}/${Math.floor(y / 256)}/0/0_0.png`), c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.drawImage(im, -Math.floor(x % 256), -Math.floor(y % 256)); return g.getImageData(0, 0, 1, 1).data[3] < 40; } catch (e) { return true; } }

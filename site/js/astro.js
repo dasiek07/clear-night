@@ -113,7 +113,7 @@ export function night(now, lat, lon, k = 0, dark = -12) {
   if (mid - now > DAY * 1.02) mid = solarMidnight(mid - DAY, lon);
   if (k) mid = solarMidnight(mid + k * DAY, lon);
   const a = mid - DAY / 2, b = mid + DAY / 2;
-  const pick = h => { const c = sunCross(a, b, lat, lon, h), s = c.filter(x => !x.up && x.t <= mid + HOUR).pop(), r = c.find(x => x.up && x.t >= mid - HOUR); return { a: s ? s.t : null, b: r ? r.t : null }; };
+  const pick = h => { const c = sunCross(a, b, lat, lon, h), s = c.filter(x => !x.up && x.t <= mid + HOUR).pop(), r = c.find(x => x.up && x.t >= mid - HOUR); if (s && r && r.t <= s.t) return { a: null, b: null }; return { a: s ? s.t : null, b: r ? r.t : null }; }; // near the poles the Sun can touch the line and turn back
   const s = pick(-0.833), d = pick(dark), n = pick(-18), lowest = sunAlt(mid, lat, lon), highest = sunAlt(a, lat, lon);
   return { mid, sunset: s.a, sunrise: s.b, darkStart: d.a, darkEnd: d.b, astroStart: n.a, astroEnd: n.b, lowest,
     polarDay: lowest > -0.833, polarNight: highest < -0.833, alwaysDark: highest < dark };
