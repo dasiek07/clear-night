@@ -6,7 +6,7 @@ import { loadForecast, build, searchCity, nightSummary } from './data.js';
 import { drawChart, chartEvents, LEGEND } from './chart.js';
 import { drawTonight, tonightEvents } from './tonight.js';
 import { drawSky, domeTick } from './sky.js';
-import { drawMaps, stopMaps } from './maps.js';
+import { drawMaps, stopMaps, mapsTick } from './maps.js';
 import { drawCompare } from './compare.js';
 import { drawWeather } from './weather.js';
 
@@ -22,7 +22,7 @@ const VIEWS = [['tonight', 'Night', '<path d="M20 14.5A8.5 8.5 0 1 1 10.2 4a7 7 
 async function load(pl, force) {
   const h = DATA.get(pl.id); if (h && !force && !h.offline && Date.now() - h.at < 25 * 6e4) return h; if (busy.has(pl.id)) return busy.get(pl.id);
   const p = (async () => {
-    try { const raw = await loadForecast(pl), d = build(raw, pl, S.model); DATA.set(pl.id, d); try { localStorage.setItem('cn.f.' + pl.id, JSON.stringify(slim(raw))); } catch (e) { for (const x of Object.keys(localStorage)) if (x.startsWith('cn.f.') && x !== 'cn.f.' + pl.id) localStorage.removeItem(x); } return d; }
+    try { const raw = await loadForecast(pl), d = build(raw, pl, S.model); DATA.set(pl.id, d); try { localStorage.setItem('cn.f.' + pl.id, JSON.stringify(slim(raw))); } catch (e) { for (const x of Object.keys(localStorage)) if (x.startsWith('cn.f.') && x !== 'cn.f.' + home.id) localStorage.removeItem(x); try { localStorage.setItem('cn.f.' + pl.id, JSON.stringify(slim(raw))); } catch (e2) {} } return d; }
     catch (e) { if (h) { h.offline = true; return h; } const raw = read('cn.f.' + pl.id, null); if (raw) { raw.offline = true; const d = build(raw, pl, S.model); if (d.hours.length && d.hours.at(-1).t > Date.now() + 3 * HOUR) { DATA.set(pl.id, d); return d; } } throw e; }
     finally { busy.delete(pl.id); }
   })(); busy.set(pl.id, p); return p;
@@ -66,7 +66,7 @@ function extra() {
   if (chart.legend) h += `<div class="lg">${LEGEND().map(([n, c, l]) => `<div>${esc(T(n))}<i>${c.map(x => `<u style="background:${x}"></u>`).join('')}</i><small>${l.map(x => `<span>${esc(x)}</span>`).join('')}</small></div>`).join('')}</div>`; e.innerHTML = h; e.hidden = !h;
 }
 function go(v, push = true) { if (!VIEWS.some(x => x[0] === v)) v = 'tonight'; view = v; document.querySelectorAll('.view').forEach(e => { e.hidden = e.id !== 'v-' + v; }); document.querySelectorAll('#nav button').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')); if (push) history.replaceState(null, '', '#' + v); scrollTo(0, 0); if (v === 'settings') settings(); refresh(); }
-function choose(p) { const i = places.findIndex(x => x.id === p.id); if (i < 0) { places.push(p); if (places.length > 14) places.splice(places.findIndex(x => !x.fixed && x.id !== home.id), 1); save('cn.places', places); } cur = i < 0 ? p : places[i]; k = 0; save('cn.cur', cur.id); $('#find').close(); shell(); refresh(); }
+function choose(p) { const i = places.findIndex(x => x.id === p.id); if (i < 0) { places.push(p); if (places.length > 14) { const [x] = places.splice(places.findIndex(x => !x.fixed && x.id !== home.id), 1); localStorage.removeItem('cn.f.' + x.id); } save('cn.places', places); } cur = i < 0 ? p : places[i]; k = 0; save('cn.cur', cur.id); $('#find').close(); shell(); refresh(); }
 
 // ---- search ----
 let sq = 0, st = 0;
@@ -107,7 +107,13 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); install = e; 
 addEventListener('keydown', e => { if ($('#find').open || e.ctrlKey || e.altKey || e.metaKey || e.target.matches('input,.map')) return; if (e.key === '/') { e.preventDefault(); $('#place').click(); } else if (e.key >= '1' && e.key <= '6') go(VIEWS[e.key - 1][0]); else if (view === 'tonight' && e.key === 'ArrowRight') $('#n-next').click(); else if (view === 'tonight' && e.key === 'ArrowLeft') $('#n-prev').click(); });
 let rz, lw = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (Math.abs(innerWidth - lw) > 1 || matchMedia('(pointer:fine)').matches) { lw = innerWidth; stars(); draw(); } }, 160); });
 addEventListener('hashchange', () => go(location.hash.slice(1), false)); addEventListener('online', () => refresh(true)); document.addEventListener('visibilitychange', () => { if (!document.hidden) { clocks(); refresh(); } });
-setInterval(clocks, 1000); setInterval(() => { if (!document.hidden && S.motion) twinkle(performance.now()); }, 160); setInterval(() => { if (document.hidden) return; if (view === 'sky') domeTick(Date.now()); else if (view === 'tonight') { if (!$('.ck-tip').hidden || !$('.tl-tip').hidden) return; refresh(); } else if (view === 'compare' || (view === 'weather' && !$('#v-weather .tl-tip:not([hidden])'))) draw(); }, 6e4);
+setInterval(clocks, 1000); setInterval(() => { if (!document.hidden && S.motion) twinkle(performance.now()); }, 160); // every minute: a new forecast when the old one is over 25 minutes old, on every screen, and the clock moves on
+export async function tick() {
+  if (document.hidden) return; const was = DATA.get(cur.id), pl = cur, tip = $('.ck-tip:not([hidden]),.tl-tip:not([hidden])');
+  try { await load(pl); if (view === 'compare') await load(home); } catch (e) {} if (pl !== cur) return; status(); const fresh = DATA.get(cur.id) !== was;
+  if (view === 'sky') fresh ? draw() : domeTick(Date.now()); else if (view === 'maps') mapsTick(DATA.get(cur.id), cur, home); else if (view === 'settings') { if (fresh) settings(); } else if (!tip) draw();
+}
+setInterval(tick, 6e4);
 chartEvents($('.ck')); tonightEvents($('#v-tonight')); lw = innerWidth; stars(); shell(); go(location.hash.slice(1) || 'tonight', false); if (document.fonts) document.fonts.ready.then(() => draw());
 if ('serviceWorker' in navigator && location.hostname !== 'localhost') navigator.serviceWorker.register('sw.js').catch(() => {});
 export { load, DATA };

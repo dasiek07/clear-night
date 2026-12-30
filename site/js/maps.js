@@ -128,5 +128,7 @@ export function drawMaps(root, data, pl, home) {
   if (!root.dataset.l || root.dataset.l !== T('Maps')) { root.dataset.l = T('Maps'); root.innerHTML = `<div class="two-col"><div><div class="vh"><h2>${esc(T('Satellite'))}</h2><span class="mut gps"></span></div><div class="m1"></div></div><div><div class="vh"><h2>${esc(T('Radar'))}</h2><span class="scale">${esc(T('Low'))}<i></i>${esc(T('High'))}</span></div><div class="m2"></div></div></div>`; A = new Map($('.m1', root), 'sat'); B = new Map($('.m2', root), 'radar'); }
   $('.gps', root).textContent = `${pl.lat.toFixed(4)}, ${pl.lon.toFixed(4)}`; const key = pl.id + '|' + home.id + '|' + S.clock, age = Date.now() - (A.when || 0); if (A.key === key && age < 6e5) { A.draw(); B.draw(); return; } A.key = key; A.when = Date.now(); A.open(pl, home, data); B.open(pl, home, data);
 }
+// left open: new pictures every 10 minutes, unless the maps are being used
+export function mapsTick(data, pl, home) { if (!A || Date.now() - (A.when || 0) < 6e5 || [A, B].some(m => m.on || m.moved || !m.pl || m.lat !== m.pl.lat || m.lon !== m.pl.lon || m.z !== m.z0)) return; drawMaps($('#v-maps'), data, pl, home); }
 export function stopMaps() { A && A.play(false); B && B.play(false); }
 export { satFor };
