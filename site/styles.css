@@ -1,7 +1,7 @@
 :root{--bg:#000;--ink:#f1f3f8;--mut:#9aa4b8;--dim:#6b7488;--line:rgba(255,255,255,.12);--pan:rgba(16,19,28,.82);--pan2:#141824;--now:#ffc933;--open:#3ddc84;--close:#ff6f6f;--blue:#7fb2ff;--r:12px;--pad:clamp(14px,2.2vw,34px);--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
-html{background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%;color-scheme:dark;scrollbar-color:#39415a transparent}
+html{scrollbar-gutter:stable;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%;color-scheme:dark;scrollbar-color:#39415a transparent}
 body{min-height:100dvh;-webkit-tap-highlight-color:transparent;overflow-x:hidden}
 #stars{position:fixed;inset:0;z-index:-1;pointer-events:none}
 button,input,select{font:inherit;color:inherit}
@@ -94,9 +94,9 @@ main{padding:4px var(--pad) calc(28px + var(--sab));max-width:1760px;margin:0 au
 /* sky */
 .two-col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px clamp(20px,3vw,48px);align-items:start}
 .vh{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;min-height:40px}
-.dome{position:relative;width:min(100%,calc(100dvh - 230px));min-width:260px;margin:0 auto;aspect-ratio:1}
+.dome{position:relative;width:min(100%,calc(100dvh - 272px));min-width:260px;margin:0 auto;aspect-ratio:1}
 .dome canvas{position:absolute;inset:0}
-.cam{position:relative;width:min(100%,calc(100dvh - 230px));min-width:260px;margin:0 auto;aspect-ratio:1;display:grid;place-items:center;text-align:center;color:var(--mut)}
+.cam{position:relative;width:min(100%,calc(100dvh - 272px));min-width:260px;margin:0 auto;aspect-ratio:1;display:grid;place-items:center;text-align:center;color:var(--mut)}
 .cam img{width:100%;height:100%;object-fit:contain;border-radius:6px}
 .cam.round .cr{width:88%;height:88%;border-radius:50%;overflow:hidden;border:1.5px solid rgba(255,255,255,.85)}.cam.round img{object-fit:cover;transform:scale(1.09)}
 .cam .cd{position:absolute;font-weight:700;color:#fff}.cd.n{top:1.5%}.cd.s{bottom:1.5%}.cd.e{left:1.5%}.cd.w{right:1.5%}

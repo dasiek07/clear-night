@@ -12,7 +12,7 @@ export const fbm = (x, y) => vn(x, y) * .5 + vn(x * 2.1 + 9, y * 2.1) * .27 + vn
 const smooth = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 
 let st = null;
-export function span(n) { return [n.sunset ? n.sunset - 25 * 6e4 : n.mid - 8 * HOUR, n.sunrise ? n.sunrise + 25 * 6e4 : n.mid + 8 * HOUR]; }
+export function span(n) { return [n.sunset ? n.sunset - 25 * 6e4 : Math.min(n.mid - 8 * HOUR, n.darkStart ? n.darkStart - 45 * 6e4 : 9e15), n.sunrise ? n.sunrise + 25 * 6e4 : Math.max(n.mid + 8 * HOUR, n.darkEnd ? n.darkEnd + 45 * 6e4 : 0)]; }
 export function drawTonight(root, data, pl, home, o) {
   const now = o.now, n = night(now, pl.lat, pl.lon, o.k, S.dark), [a, b] = span(n), box = $('.tl', root), W = box.clientWidth, H = box.clientHeight, X = t => (t - a) / (b - a) * W, sf = pl.id === 'starfront';
   const g = canvas($('canvas', box), W, H), low = 3, cw = Math.ceil(W / low), ch = Math.ceil(H / low), img = new ImageData(cw, ch), hs = data.hours, dt = (b - a) / cw, seed = Math.floor(n.mid / DAY) * 13.7 + pl.lat;
@@ -50,10 +50,10 @@ export function drawTonight(root, data, pl, home, o) {
   const ends = [-1, -1, -1]; [...mr.children].forEach((el, i) => { const x = X(mk[i][0]), w = el.offsetWidth, flip = x + w > W, l = flip ? x - w + 7 : x - 6; el.classList.toggle('flip', flip); let r = ends.findIndex(e => l > e + 10); if (r < 0) r = 2; ends[r] = l + w; el.style.left = l + 'px'; el.style.top = r * 20 + 'px'; }); mr.style.height = Math.max(1, ends.filter(e => e >= 0).length) * 20 + 'px';
   // the sentence
   const inNight = n.darkStart && now >= n.darkStart && now < n.darkEnd; let x1 = n.polarDay ? T('The Sun does not set.') : !n.darkStart && n.alwaysDark ? T('The Sun does not rise.') : !n.darkStart ? T('It never gets fully dark this night.') + ' ' + T('Darkest around {t}.', { t: '\u0001' + time(n.mid, pl.tz) + '\u0002' }) : inNight ? T("It's night until {t}.", { t: '\u0001' + time(n.darkEnd, pl.tz) + '\u0002' }) : T('Night starts at {t}.', { t: '\u0001' + time(n.darkStart, pl.tz) + '\u0002' });
-  const cur = win.find(w => now >= w[0] && now < w[1]), nx = top.find(w => w[1] > now), tt = t => '\u0001' + time(t, pl.tz) + '\u0002'; if (!n.polarDay) x1 += ' ' + (cur && inNight ? T('The sky is good now, until about {b}.', { b: tt(cur[1]) }) : nx ? T('Good sky expected from {a} to {b}.', { a: tt(nx[0]), b: tt(nx[1]) }) : T('No good stargazing hours are expected.'));
+  if (n.polarNight && n.darkStart) x1 = T('The Sun does not rise.') + ' ' + x1; const cur = win.find(w => now >= w[0] && now < w[1]), nx = top.find(w => w[1] > now), tt = t => '\u0001' + time(t, pl.tz) + '\u0002'; if (!n.polarDay) x1 += ' ' + (cur && inNight ? T('The sky is good now, until about {b}.', { b: tt(cur[1]) }) : nx ? T('Good sky expected from {a} to {b}.', { a: tt(nx[0]), b: tt(nx[1]) }) : T('No good stargazing hours are expected.'));
   $('.st-line', root).innerHTML = esc(x1).replaceAll('\u0001', '<b>').replaceAll('\u0002', '</b>');
   $('.st-title', root).textContent = o.k ? T('Night of {d}', { d: date(n.mid - 8 * HOUR, pl.tz, { weekday: 'long', day: 'numeric', month: 'long' }) }) : T("Tonight's schedule");
-  $('.st-note', root).innerHTML = esc(T(sf ? 'Roof times are estimates from the forecast. The live state is on the Starfront page.' : 'Times are estimates from the forecast: at most half the sky in cloud and little chance of rain.')) + (sf ? ` <a href="https://status.starfront.space/" target="_blank" rel="noopener">${esc(T('Live roof state'))}</a>` : '');
+  $('.st-note', root).innerHTML = n.polarDay ? '' : esc(T(sf ? 'Roof times are estimates from the forecast. The live state is on the Starfront page.' : 'Times are estimates from the forecast: at most half the sky in cloud and little chance of rain.')) + (sf ? ` <a href="https://status.starfront.space/" target="_blank" rel="noopener">${esc(T('Live roof state'))}</a>` : '');
   $('.st-word', root).textContent = sm ? T(sm.word) + '.' : ''; $('.st-set', root).innerHTML = `${esc(T('Sunset'))} <b>${time(n.sunset, pl.tz)}</b>`; $('.st-rise', root).innerHTML = `${esc(T('Sunrise'))} <b>${time(n.sunrise, pl.tz)}</b>`; $('.st-utc', root).textContent = utc(offset(n.mid, pl.tz));
   st = { root, box, a, b, W, H, data, pl, home, two }; return n;
 }

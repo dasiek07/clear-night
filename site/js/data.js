@@ -105,7 +105,8 @@ export function nightSummary(hours, n) {
   const cl = avg('cloud'), hi = avg('high'), st = l.some(isStorm), rain = l.filter(h => h.pp >= 50).length;
   const word = st ? 'Storms' : rain >= 2 ? (avg('temp') < 0 ? 'Snow' : 'Rain') : cl <= 25 && hi > 30 ? 'Thin high clouds' : cl <= 12 ? 'Clear' : cl <= 30 ? 'Mostly clear' : cl <= 60 ? 'Partly cloudy' : cl <= 85 ? 'Mostly cloudy' : 'Cloudy';
   const win = windows(hours, a, b).sort((x, y) => (y[1] - y[0]) - (x[1] - x[0])), best = l.reduce((x, h) => h.score > x.score ? h : x, l[0]);
-  return { a, b, word, cloud: cl, win, best, score: Math.round(l.map(h => h.score).sort((x, y) => y - x).slice(0, Math.max(2, Math.ceil(l.length / 2))).reduce((x, y, _, z) => x + y / z.length, 0)), low: Math.min(...l.map(h => h.temp)), spread: avg('spread'), hours: l };
+  const dim = n.polarDay ? 0 : n.lowest > -6 ? .3 : n.lowest > -12 ? .6 : n.lowest > -18 ? .85 : 1; // a night that never gets dark is worth less
+  return { a, b, word, cloud: cl, win, best, score: Math.round(dim * l.map(h => h.score).sort((x, y) => y - x).slice(0, Math.max(2, Math.ceil(l.length / 2))).reduce((x, y, _, z) => x + y / z.length, 0)), low: Math.min(...l.map(h => h.temp)), spread: avg('spread'), hours: l };
 }
 
 // ---- cities ----

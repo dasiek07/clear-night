@@ -76,8 +76,14 @@ class Map {
     const tiles = (f, cls, fi, z) => { const m = 2 ** this.z; for (let ty = Math.max(0, Math.floor(y0 / 256)); ty <= Math.min(m - 1, Math.floor((y0 + h) / 256)); ty++) for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + w) / 256); tx++) img(f((tx % m + m) % m, ty), tx * 256 - x0, ty * 256 - y0, 256, 256, cls, fi, z); };
     const order = this.times.map((_, i) => i).sort((a, b) => (b === this.i) - (a === this.i) || b - a);
     if (this.kind === 'sat') {
-      const X = x => x / n * 2 * ME - ME, Y = y => ME - y / n * 2 * ME, bb = [X(x0), Y(y0 + h), X(x0 + w), Y(y0)], q = Math.min(1, 1100 / Math.max(w, h));
-      for (const i of order) img(satURL(this.sat, this.times[i], bb, Math.round(w * q), Math.round(h * q)), 0, 0, w, h, 'fr', i, 1);
+      // a view across the date line is put together from two pictures
+      const X = x => x / n * 2 * ME - ME, Y = y => ME - y / n * 2 * ME, q = Math.min(1, 1100 / Math.max(w, h)), parts = [];
+      for (const k of [-1, 0, 1]) { const a = Math.max(x0, k * n), b = Math.min(x0 + w, (k + 1) * n); if (b - a > 1) parts.push([a - x0, b - a, [X(a - k * n), Y(y0 + h), X(b - k * n), Y(y0)]]); } parts.sort((a, b) => b[1] - a[1]);
+      const sa = SATS[this.sat];
+      if (sa.g && (parts.length > 1 || Math.min(x0, n - x0 - w) < n / 90)) { // whole pictures break near the date line, single tiles do not
+        const tz = Math.min(this.z, sa.m), k = 2 ** (this.z - tz), T0 = 256 * k, m = 2 ** tz, mx = Math.floor(cx / T0), my = Math.floor(cy / T0);
+        for (const i of order) for (let ty = Math.max(0, Math.floor(y0 / T0)); ty <= Math.min(m - 1, Math.floor((y0 + h) / T0)); ty++) for (let tx = Math.floor(x0 / T0); tx <= Math.floor((x0 + w) / T0); tx++) { const c = tx === mx && ty === my, e = img(`${GIBS}wmts/epsg3857/best/${sa.g}/default/${new Date(this.times[i]).toISOString().slice(0, 19)}Z/GoogleMapsCompatible_Level${sa.m}/${tz}/${ty}/${(tx % m + m) % m}.png`, tx * T0 - x0, ty * T0 - y0, T0, T0, 'fr', c ? i : null, 1); if (!c) this.fr[i].push(e); }
+      } else for (const i of order) parts.forEach(([l, pw, bb], k) => { const e = img(satURL(this.sat, this.times[i], bb, Math.max(1, Math.round(pw * q)), Math.round(h * q)), l, 0, pw, h, 'fr', k ? null : i, 1); if (k) this.fr[i].push(e); });
       add.push(this.lines(w, h, x0, y0, true));
     } else {
       const hd = devicePixelRatio > 1.3, b = sheet(w, h, 0), g = b.getContext('2d'), s = 2 ** this.z; g.fillStyle = '#0b1220'; g.fillRect(0, 0, w, h); trace(g, W.land, s, x0, y0, w, h); g.fillStyle = '#1b2130'; g.fill('evenodd'); trace(g, W.lakes, s, x0, y0, w, h); g.fillStyle = '#0b1220'; g.fill('evenodd'); add.push(b);

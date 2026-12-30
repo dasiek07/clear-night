@@ -47,7 +47,7 @@ function draw() {
 }
 const tone = s => s >= 70 ? '#3ddc84' : s >= 45 ? '#8fc7ff' : s >= 20 ? '#8b95aa' : '#4d566a';
 function nights(d, now) {
-  const row = $('.nn-row'); $('.nn-title').textContent = T('Next nights'); row.innerHTML = Array.from({ length: 7 }, (_, i) => { const n = night(now, cur.lat, cur.lon, i, S.dark), s = nightSummary(d.hours, n); if (!s) return ''; const w = s.win[0]; return `<button data-n="${i}" aria-pressed="${i === k}"><b>${i ? esc(date(n.mid - 8 * HOUR, cur.tz, { weekday: 'short', day: 'numeric' })) : esc(T('Tonight'))}<i>${s.score}</i></b><small>${esc(T(s.word))}, ${temp(s.low)}</small><small>${w && !n.polarDay ? `${time(w[0], cur.tz)}–${time(w[1], cur.tz)}` : '–'}</small><span class="bar"><u style="width:${s.score}%;--c:${tone(s.score)}"></u></span></button>`; }).join('');
+  const row = $('.nn-row'); $('.nn-title').textContent = T('Next nights'); row.innerHTML = Array.from({ length: 7 }, (_, i) => { const n = night(now, cur.lat, cur.lon, i, S.dark), s = nightSummary(d.hours, n); if (!s) return ''; const w = s.win[0]; return `<button data-n="${i}" aria-pressed="${i === k}"><b>${i ? esc(date(n.mid - 8 * HOUR, cur.tz, { weekday: 'short', day: 'numeric' })) : esc(T('Tonight'))}<i>${n.polarDay ? '–' : s.score}</i></b><small>${esc(T(s.word))}, ${temp(s.low)}</small><small>${w && !n.polarDay ? `${time(w[0], cur.tz)}–${time(w[1], cur.tz)}` : '–'}</small><span class="bar"><u style="width:${s.score}%;--c:${tone(s.score)}"></u></span></button>`; }).join('');
   $('#n-prev').disabled = k === 0; $('#n-next').disabled = k >= row.children.length - 1;
 }
 function clocks() {
@@ -90,7 +90,8 @@ function settings() {
 
 // ---- stars in the background ----
 let sky = []; function stars() { const c = $('#stars'), d = Math.min(2, devicePixelRatio || 1); c.width = innerWidth * d; c.height = innerHeight * d; c.style.width = '100%'; c.style.height = '100%'; const n = Math.round(innerWidth * innerHeight / 9500); sky = Array.from({ length: n }, () => [Math.random(), Math.random(), Math.random() ** 3 * 1.1 + .4, Math.random() * 6.3]); twinkle(0); }
-function twinkle(t) { const c = $('#stars'), g = c.getContext('2d'), d = Math.min(2, devicePixelRatio || 1); g.clearRect(0, 0, c.width, c.height); g.fillStyle = '#fff'; for (const [x, y, r, p] of sky) { g.globalAlpha = .28 + .3 * Math.sin(t / 1400 + p) * (S.motion ? 1 : 0) + r * .2; const q = r * d; g.fillRect(x * c.width, y * c.height, q, q); } }
+let tw = 0; function twinkle(t) { // only a few stars change at a time, so the background costs almost nothing
+  const c = $('#stars'), g = c.getContext('2d'), d = Math.min(2, devicePixelRatio || 1), all = !t; if (all) g.clearRect(0, 0, c.width, c.height); g.fillStyle = '#fff'; tw = (tw + 1) % 8; for (let i = all ? 0 : tw; i < sky.length; i += all ? 1 : 8) { const [x, y, r, p] = sky[i]; if (!all) g.clearRect(x * c.width - 1, y * c.height - 1, r * d + 2, r * d + 2); g.globalAlpha = .28 + .3 * Math.sin(t / 1400 + p) * (S.motion ? 1 : 0) + r * .2; const q = r * d; g.fillRect(x * c.width, y * c.height, q, q); } }
 
 // ---- events ----
 $('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.v); });
@@ -104,7 +105,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); install = e; 
 addEventListener('keydown', e => { if ($('#find').open || e.ctrlKey || e.altKey || e.metaKey || e.target.matches('input,.map')) return; if (e.key === '/') { e.preventDefault(); $('#place').click(); } else if (e.key >= '1' && e.key <= '5') go(VIEWS[e.key - 1][0]); else if (view === 'tonight' && e.key === 'ArrowRight') $('#n-next').click(); else if (view === 'tonight' && e.key === 'ArrowLeft') $('#n-prev').click(); });
 let rz, lw = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (Math.abs(innerWidth - lw) > 1 || matchMedia('(pointer:fine)').matches) { lw = innerWidth; stars(); draw(); } }, 160); });
 addEventListener('hashchange', () => go(location.hash.slice(1), false)); addEventListener('online', () => refresh(true)); document.addEventListener('visibilitychange', () => { if (!document.hidden) { clocks(); refresh(); } });
-setInterval(clocks, 1000); setInterval(() => { if (!document.hidden && S.motion) twinkle(performance.now()); }, 90); setInterval(() => { if (document.hidden) return; if (view === 'sky') domeTick(Date.now()); else if (view === 'tonight') { if (!$('.ck-tip').hidden || !$('.tl-tip').hidden) return; refresh(); } else if (view === 'compare') draw(); }, 6e4);
+setInterval(clocks, 1000); setInterval(() => { if (!document.hidden && S.motion) twinkle(performance.now()); }, 160); setInterval(() => { if (document.hidden) return; if (view === 'sky') domeTick(Date.now()); else if (view === 'tonight') { if (!$('.ck-tip').hidden || !$('.tl-tip').hidden) return; refresh(); } else if (view === 'compare') draw(); }, 6e4);
 chartEvents($('.ck')); tonightEvents($('#v-tonight')); lw = innerWidth; stars(); shell(); go(location.hash.slice(1) || 'tonight', false); if (document.fonts) document.fonts.ready.then(() => draw());
 if ('serviceWorker' in navigator && location.hostname !== 'localhost') navigator.serviceWorker.register('sw.js').catch(() => {});
 export { load, DATA };
