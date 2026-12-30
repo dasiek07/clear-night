@@ -3,7 +3,7 @@ import { skyBrightness, HOUR, DAY } from './astro.js';
 
 export const LEVELS = [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 150, 100];
 export const MODELS = [['ecmwf_ifs025', 'ECMWF', 'Europe'], ['gfs_seamless', 'GFS', 'USA'], ['icon_seamless', 'ICON', 'Germany'], ['gem_seamless', 'GEM', 'Canada']];
-const SURF = ['temperature_2m', 'relative_humidity_2m', 'dew_point_2m', 'apparent_temperature', 'precipitation_probability', 'precipitation', 'weather_code', 'cloud_cover', 'cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high', 'visibility', 'wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m', 'surface_pressure'];
+const SURF = ['temperature_2m', 'relative_humidity_2m', 'dew_point_2m', 'apparent_temperature', 'precipitation_probability', 'precipitation', 'weather_code', 'cloud_cover', 'cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high', 'visibility', 'wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m', 'uv_index'];
 const API = 'https://api.open-meteo.com/v1/forecast', AIR = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 
 async function get(url, ms = 20000) {
@@ -61,7 +61,7 @@ export function build(raw, pl, want) {
   const iu = idx(up), im = idx(md), ia = idx(air), hours = [];
   H.time.forEach((t, i) => {
     const g = k => H[k] ? H[k][i] : null; if (g('cloud_cover') == null) return;
-    const h = { t: t * 1000, cloud: g('cloud_cover'), low: g('cloud_cover_low'), mid: g('cloud_cover_mid'), high: g('cloud_cover_high'), temp: g('temperature_2m'), feels: g('apparent_temperature'), rh: g('relative_humidity_2m'), dew: g('dew_point_2m'), pp: g('precipitation_probability'), pr: g('precipitation'), code: g('weather_code'), vis: g('visibility'), wind: g('wind_speed_10m'), wdir: g('wind_direction_10m'), gust: g('wind_gusts_10m') };
+    const h = { t: t * 1000, cloud: g('cloud_cover'), low: g('cloud_cover_low'), mid: g('cloud_cover_mid'), high: g('cloud_cover_high'), temp: g('temperature_2m'), feels: g('apparent_temperature'), rh: g('relative_humidity_2m'), dew: g('dew_point_2m'), pp: g('precipitation_probability'), pr: g('precipitation'), code: g('weather_code'), vis: g('visibility'), wind: g('wind_speed_10m'), wdir: g('wind_direction_10m'), gust: g('wind_gusts_10m'), uv: g('uv_index') };
     let j = im.get(t); if (j != null) { h.models = MODELS.map(([k]) => (md.hourly['cloud_cover_' + k] || [])[j] ?? null); h.ecmwf = h.models[0]; const v = h.models.filter(x => x != null); if (mdl) { const q = k => (md.hourly[k + '_' + mdl] || [])[j]; if (q('cloud_cover') != null) { const c = q('cloud_cover'), top = Math.max(h.low, h.mid, h.high); if (top > 0) for (const x of ['low', 'mid', 'high']) h[x] = Math.min(100, Math.round(h[x] * c / top)); else h.high = c; h.cloud = c; h.temp = q('temperature_2m') ?? h.temp; h.rh = q('relative_humidity_2m') ?? h.rh; h.dew = q('dew_point_2m') ?? h.dew; h.wind = q('wind_speed_10m') ?? h.wind; } }
       if (v.length > 1) { const a = v.reduce((x, y) => x + y) / v.length; h.spread = Math.sqrt(v.reduce((x, y) => x + (y - a) ** 2, 0) / v.length); h.mean = a; } }
     j = ia.get(t); if (j != null) { h.pm = air.hourly.pm2_5[j]; h.pm10 = air.hourly.pm10[j]; h.aod = air.hourly.aerosol_optical_depth[j]; h.dust = air.hourly.dust[j]; }

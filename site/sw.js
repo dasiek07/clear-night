@@ -1,6 +1,6 @@
 // Clear Night opens without internet too. The version changes by itself on every publish.
 const VERSION = 'clear-night-dev';
-const SHELL = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'js/app.js', 'js/astro.js', 'js/chart.js', 'js/compare.js', 'js/data.js', 'js/i18n.js', 'js/maps.js', 'js/sky.js', 'js/tonight.js', 'js/util.js', 'js/win.js', 'data/sky.json', 'data/cams.json', 'data/world.json'];
+const SHELL = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'js/app.js', 'js/astro.js', 'js/chart.js', 'js/compare.js', 'js/data.js', 'js/events.js', 'js/weather.js', 'js/i18n.js', 'js/maps.js', 'js/sky.js', 'js/tonight.js', 'js/util.js', 'js/win.js', 'data/sky.json', 'data/cams.json', 'data/world.json'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'no-cache' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => k.startsWith('clear-night') && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
