@@ -9,6 +9,7 @@ const EUM = 'https://view.eumetsat.int/geoserver/', GIBS = 'https://gibs.earthda
 const SATS = {
   west: { n: 'GOES-West', who: 'NOAA / NASA GIBS', g: 'GOES-West_ABI_GeoColor', m: 7, sub: -137 }, east: { n: 'GOES-East', who: 'NOAA / NASA GIBS', g: 'GOES-East_ABI_GeoColor', m: 7, sub: -75 },
   mtg: { n: 'Meteosat-12', who: 'EUMETSAT', w: 'mtg_fd:rgb_geocolour', p: 'mtg_fd/rgb_geocolour', sub: 0 }, iodc: { n: 'Meteosat, Indian Ocean', who: 'EUMETSAT', w: 'msg_iodc:ir108', p: 'msg_iodc/ir108', sub: 45.5 },
+  noaa: { n: 'GOES', who: 'NOAA nowCOAST', ir: 1 },
   him: { n: 'Himawari', who: 'JMA / NASA GIBS', g: 'Himawari_AHI_Band13_Clean_Infrared', m: 6, sub: 140.7 }
 };
 const satFor = lon => lon < -106 ? 'west' : lon < -38 ? 'east' : lon < 38 ? 'mtg' : lon < 93 ? 'iodc' : 'him';
@@ -19,7 +20,10 @@ async function satTimes(k, n = 9) {
   else { const iso = t => new Date(t).toISOString().slice(0, 16) + ':00Z', x = await text(`${GIBS}wmts/epsg3857/best/1.0.0/${s.g}/default/GoogleMapsCompatible_Level${s.m}/all/${iso(Date.now() - 6 * 36e5)}--${iso(Date.now())}.xml`), l = [...x.matchAll(/(\d{4}-\d\d-\d\dT[\d:]+Z)\/(\d{4}-\d\d-\d\dT[\d:]+Z)\/PT(\d+)M/g)]; const all = []; for (const m of l) for (let t = +new Date(m[1]); t <= +new Date(m[2]); t += m[3] * 6e4) all.push(t); if (!all.length) throw 0; end = all.pop(); step = 6e5; const pick = [end]; for (let i = all.length - 1; i >= 0 && pick.length < n; i--) if (pick[0] - all[i] >= 2 * step - 1) pick.unshift(all[i]); return pick; }
   const g = Math.max(step, 12e5) === 12e5 && step === 6e5 ? 12e5 : 18e5; return Array.from({ length: n }, (_, i) => end - (n - 1 - i) * g);
 }
-const satURL = (k, t, b, w, h) => { const s = SATS[k], q = `service=WMS&version=1.3.0&request=GetMap&styles=&crs=EPSG:3857&width=${w}&height=${h}&bbox=${b.map(x => x.toFixed(0)).join(',')}&format=image/jpeg&time=${new Date(t).toISOString().slice(0, 19)}Z`; return s.w ? `${EUM}wms?${q}&layers=${s.w}` : `${GIBS}wms/epsg3857/best/wms.cgi?${q}&layers=${s.g}`; };
+// NASA's colour pictures come about an hour late. Where NOAA covers the place, its infrared pictures, minutes old, continue them
+const NOAA = 'https://nowcoast.noaa.gov/geoserver/satellite/', inNoaa = p => p.lat > 13 && p.lat < 48.5 && p.lon > -178 && p.lon < -53;
+async function noaaTimes() { const x = await text(`${NOAA}goes_longwave_imagery/ows?service=WMS&version=1.3.0&request=GetCapabilities`), l = x.match(/<Dimension name="time"[^>]*>([^<]*)</)[1].split(',').map(s => +new Date(s.trim())).filter(t => t > 0).sort((a, b) => a - b), end = l[l.length - 1]; if (!end || Date.now() - end > 54e5) throw 0; return [60, 40, 20, 0].map(m => l.reduce((p, t) => Math.abs(t - end + m * 6e4) < Math.abs(p - end + m * 6e4) ? t : p, end)).filter((t, i, a) => a.indexOf(t) === i); }
+const satURL = (k, t, b, w, h) => { const s = SATS[k], q = `service=WMS&version=1.3.0&request=GetMap&styles=&crs=EPSG:3857&width=${w}&height=${h}&bbox=${b.map(x => x.toFixed(0)).join(',')}&format=image/jpeg&time=${new Date(t).toISOString().slice(0, 19)}Z`; if (s.ir) return `${NOAA}wms?${q}&bgcolor=0x46464a&layers=goes_longwave_imagery`; return s.w ? `${EUM}wms?${q}&layers=${s.w}` : `${GIBS}wms/epsg3857/best/wms.cgi?${q}&layers=${s.g}`; };
 
 // own world map (Natural Earth): needs no map service and no key
 let W = null; const loadWorld = async () => { if (W) return W; const j = await fetch('data/world.json').then(r => r.json()), un = l => l.map(a => { const p = []; let x = 0, y = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < a.length; i += 2) { x += a[i]; y += a[i + 1]; const w = world(y / 100, x / 100, 0); p.push(w[0], w[1]); x0 = Math.min(x0, w[0]); x1 = Math.max(x1, w[0]); y0 = Math.min(y0, w[1]); y1 = Math.max(y1, w[1]); } return { p, b: [x0, y0, x1, y1] }; }); return W = { land: un(j.land), lakes: un(j.lakes), borders: un(j.borders), states: un(j.states), cities: j.cities }; };
@@ -51,7 +55,7 @@ class Map {
     $('.pin b', this.el).textContent = pl.name; this.play(false); this.moved = false; this.times = null; this.note(T('Loading…')); this.lay.innerHTML = ''; this.place();
     try {
       await loadWorld(); if (gen !== this.gen) return;
-      if (this.kind === 'sat') { this.sat = satFor(pl.lon); const t = await satTimes(this.sat).catch(async () => { if (this.sat === 'iodc' || this.sat === 'mtg') return satTimes(this.sat); throw 0; }); if (gen !== this.gen) return; this.times = t; this.msg = Math.abs(pl.lat) > 66 ? T('Satellites see this far north or south only at a low angle.') : ''; const s = SATS[this.sat]; $('.attr', this.el).textContent = `${s.n} · ${s.who}`; }
+      if (this.kind === 'sat') { this.sat = satFor(pl.lon); const t = await satTimes(this.sat).catch(async () => { if (this.sat === 'iodc' || this.sat === 'mtg') return satTimes(this.sat); throw 0; }), ir = inNoaa(pl) ? await noaaTimes().catch(() => []) : []; if (gen !== this.gen) return; this.col = ir.length ? t.filter(x => x < ir[0] - 6e5) : t; this.times = [...this.col, ...ir]; this.msg = Math.abs(pl.lat) > 66 ? T('Satellites see this far north or south only at a low angle.') : ''; const s = SATS[this.sat]; $('.attr', this.el).textContent = `${s.n} · ${s.who}`; }
       else {
         const j = JSON.parse(await text('https://api.rainviewer.com/public/weather-maps.json')); if (gen !== this.gen) return; this.rv = j.host; this.paths = j.radar.past.filter((_, i, l) => (l.length - 1 - i) % 2 === 0 || l.length < 8); this.times = this.paths.map(p => p.time * 1000);
         $('.attr', this.el).innerHTML = `Radar: <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a> · Natural Earth`;
@@ -80,10 +84,11 @@ class Map {
       const X = x => x / n * 2 * ME - ME, Y = y => ME - y / n * 2 * ME, q = Math.min(1, 1100 / Math.max(w, h)), parts = [];
       for (const k of [-1, 0, 1]) { const a = Math.max(x0, k * n), b = Math.min(x0 + w, (k + 1) * n); if (b - a > 1) parts.push([a - x0, b - a, [X(a - k * n), Y(y0 + h), X(b - k * n), Y(y0)]]); } parts.sort((a, b) => b[1] - a[1]);
       const sa = SATS[this.sat];
-      if (sa.g && (parts.length > 1 || Math.min(x0, n - x0 - w) < n / 90)) { // whole pictures break near the date line, single tiles do not
+      const split = sa.g && (parts.length > 1 || Math.min(x0, n - x0 - w) < n / 90), whole = i => { const ir = i >= this.col.length; parts.forEach(([l, pw, bb], k) => { const e = img(satURL(ir ? 'noaa' : this.sat, this.times[i], bb, Math.max(1, Math.round(pw * q)), Math.round(h * q)), l, 0, pw, h, ir ? 'fr ir' : 'fr', k ? null : i, 1); if (k) this.fr[i].push(e); }); };
+      if (split) { // whole pictures break near the date line, single tiles do not
         const tz = Math.min(this.z, sa.m), k = 2 ** (this.z - tz), T0 = 256 * k, m = 2 ** tz, mx = Math.floor(cx / T0), my = Math.floor(cy / T0);
-        for (const i of order) for (let ty = Math.max(0, Math.floor(y0 / T0)); ty <= Math.min(m - 1, Math.floor((y0 + h) / T0)); ty++) for (let tx = Math.floor(x0 / T0); tx <= Math.floor((x0 + w) / T0); tx++) { const c = tx === mx && ty === my, e = img(`${GIBS}wmts/epsg3857/best/${sa.g}/default/${new Date(this.times[i]).toISOString().slice(0, 19)}Z/GoogleMapsCompatible_Level${sa.m}/${tz}/${ty}/${(tx % m + m) % m}.png`, tx * T0 - x0, ty * T0 - y0, T0, T0, 'fr', c ? i : null, 1); if (!c) this.fr[i].push(e); }
-      } else for (const i of order) parts.forEach(([l, pw, bb], k) => { const e = img(satURL(this.sat, this.times[i], bb, Math.max(1, Math.round(pw * q)), Math.round(h * q)), l, 0, pw, h, 'fr', k ? null : i, 1); if (k) this.fr[i].push(e); });
+        for (const i of order) if (i >= this.col.length) whole(i); else for (let ty = Math.max(0, Math.floor(y0 / T0)); ty <= Math.min(m - 1, Math.floor((y0 + h) / T0)); ty++) for (let tx = Math.floor(x0 / T0); tx <= Math.floor((x0 + w) / T0); tx++) { const c = tx === mx && ty === my, e = img(`${GIBS}wmts/epsg3857/best/${sa.g}/default/${new Date(this.times[i]).toISOString().slice(0, 19)}Z/GoogleMapsCompatible_Level${sa.m}/${tz}/${ty}/${(tx % m + m) % m}.png`, tx * T0 - x0, ty * T0 - y0, T0, T0, 'fr', c ? i : null, 1); if (!c) this.fr[i].push(e); }
+      } else order.forEach(whole);
       add.push(this.lines(w, h, x0, y0, true));
     } else {
       const hd = devicePixelRatio > 1.3, b = sheet(w, h, 0), g = b.getContext('2d'), s = 2 ** this.z; g.fillStyle = '#0b1220'; g.fillRect(0, 0, w, h); trace(g, W.land, s, x0, y0, w, h); g.fillStyle = '#1b2130'; g.fill('evenodd'); trace(g, W.lakes, s, x0, y0, w, h); g.fillStyle = '#0b1220'; g.fill('evenodd'); add.push(b);
@@ -106,6 +111,7 @@ class Map {
   show(i) {
     this.i = i; this.rng.value = i; if (!this.fr) return; this.fr.forEach((l, k) => l.forEach(e => e.classList.toggle('on', k === i)));
     const t = this.times[i], two = offset(t, this.pl.tz) !== offset(t, this.home.tz); this.out.innerHTML = time(t, this.pl.tz) + (two ? ` <small class="mut">${esc(time(t, this.home.tz))}</small>` : ''); if (this.fc) this.paint();
+    if (this.kind === 'sat' && this.col) { const ir = i >= this.col.length, s = SATS[ir ? 'noaa' : this.sat]; $('.attr', this.el).textContent = `${s.n} · ${s.who}${ir || /iodc|him/.test(this.sat) ? ' · ' + T('infrared, clouds are white') : ''}`; }
   }
   paint() {
     const c = this.fcc, g = c.getContext('2d'), { n, step, v } = this.fc, k = this.i; g.clearRect(0, 0, c.width, c.height); const s = document.createElement('canvas'); s.width = s.height = n; const q = s.getContext('2d');
