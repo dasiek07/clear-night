@@ -4,7 +4,8 @@ name: Starfront roof state
 
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    # odd minutes on purpose: GitHub delays or drops timers set to round times such as :00 and :30, when most jobs start
+    - cron: '3,13,23,33,43,53 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
