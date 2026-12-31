@@ -1,5 +1,5 @@
 // Forecast: Open-Meteo (several weather services) + own seeing, transparency and observing score.
-import { skyBrightness, HOUR, DAY } from './astro.js';
+import { skyBrightness, moonPhase, HOUR, DAY } from './astro.js';
 import { roofForecast } from './roof.js';
 
 export const LEVELS = [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 150, 100];
@@ -84,7 +84,7 @@ export function build(raw, pl, want) {
     h.ext = h.vapour == null ? null : extinction(h, elev); h.trans = h.cloud > 60 ? 0 : transClass(h.ext);
     h.sky = skyBrightness(h.t + HOUR / 2, pl.lat, pl.lon);
     if (roof && roof.has(h.t)) h.roof = !!roof.get(h.t); // Starfront only
-    h.score = score(h); h.clear = isClear(h);
+    h.score = score(h); h.good = h.score * moonFactor(h); h.clear = isClear(h);
     hours.push(h);
   });
   return { hours, cur: m.current || null, elev, raw, pl, model: mdl, at: raw.at, offline: !!raw.offline, has: { up: !!up, md: !!md, air: !!air, roof: !!roof } };
@@ -101,6 +101,8 @@ export function score(h) {
   const wi = h.wind > 45 ? .6 : h.wind > 28 ? .8 : h.wind > 18 ? .93 : 1, hu = h.rh > 96 ? .85 : h.rh > 90 ? .93 : 1;
   return Math.round(base * tr * se * wi * hu * (1 - .3 * Math.min(1, (h.pp ?? 0) / 60)));
 }
+// moonlight hides galaxies and nebulae: a full Moon high in the sky (about 3.5 magnitudes brighter) takes more than half of the score
+export const moonFactor = h => 1 - .6 * Math.min(1, h.sky.wash / 3.5);
 // clear stretches in [a, b]; gaps under two hours are joined, stretches under one hour dropped
 export function windows(hours, a, b, ok = isClear, join = 2) {
   const out = []; for (const h of hours) { if (h.t + HOUR <= a || h.t >= b || !ok(h)) continue; const s = Math.max(a, h.t), e = Math.min(b, h.t + HOUR), l = out[out.length - 1]; if (l && s - l[1] < join * HOUR) l[1] = e; else out.push([s, e]); }
@@ -114,9 +116,10 @@ export function nightSummary(hours, n) {
   const avg = k => { const v = l.map(h => h[k]).filter(x => x != null); return v.length ? v.reduce((x, y) => x + y) / v.length : null; };
   const cl = avg('cloud'), hi = avg('high'), st = l.some(isStorm), rain = l.filter(h => h.pp >= 50).length;
   const word = st ? 'Storms' : rain >= 2 ? (avg('temp') < 0 ? 'Snow' : 'Rain') : cl <= 25 && hi > 30 ? 'Thin high clouds' : cl <= 12 ? 'Clear' : cl <= 30 ? 'Mostly clear' : cl <= 60 ? 'Partly cloudy' : cl <= 85 ? 'Mostly cloudy' : 'Cloudy';
-  const win = windows(hours, a, b).sort((x, y) => (y[1] - y[0]) - (x[1] - x[0])), best = l.reduce((x, h) => h.score > x.score ? h : x, l[0]);
+  const win = windows(hours, a, b).sort((x, y) => (y[1] - y[0]) - (x[1] - x[0])), best = l.reduce((x, h) => h.good > x.good ? h : x, l[0]);
   const dim = n.polarDay ? 0 : n.lowest > -6 ? .3 : n.lowest > -12 ? .6 : n.lowest > -18 ? .85 : 1; // a night that never gets dark is worth less
-  return { a, b, word, cloud: cl, win, best, score: Math.round(dim * l.map(h => h.score).sort((x, y) => y - x).slice(0, Math.max(2, Math.ceil(l.length / 2))).reduce((x, y, _, z) => x + y / z.length, 0)), low: Math.min(...l.map(h => h.temp)), spread: avg('spread'), hours: l };
+  const mark = k => Math.round(dim * l.map(h => h[k]).sort((x, y) => y - x).slice(0, Math.max(2, Math.ceil(l.length / 2))).reduce((x, y, _, z) => x + y / z.length, 0)), sc = mark('good'); // the better half of the night
+  return { a, b, word, cloud: cl, win, best, score: sc, moon: mark('score') - sc, lit: moonPhase(n.mid).lit, low: Math.min(...l.map(h => h.temp)), spread: avg('spread'), hours: l };
 }
 
 // ---- cities ----

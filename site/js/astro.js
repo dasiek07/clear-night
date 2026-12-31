@@ -134,6 +134,6 @@ export function skyBrightness(ms, lat, lon) {
     flux += 10 ** (-.4 * ((20.7233 - Math.log(nl / 34.08)) / .92104));
   }
   const mu = -2.5 * Math.log10(flux);
-  return { mu, limit: 7.93 - 5 * Math.log10(10 ** (4.316 - mu / 5) + 1), sun: h, moon: m.alt, lit: ph.lit };
+  return { mu, wash: Math.max(0, v - mu), limit: 7.93 - 5 * Math.log10(10 ** (4.316 - mu / 5) + 1), sun: h, moon: m.alt, lit: ph.lit };
 }
 export const jdate = jd;
