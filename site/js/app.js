@@ -21,7 +21,8 @@ const VIEWS = [['tonight', 'Night', '<path d="M20 14.5A8.5 8.5 0 1 1 10.2 4a7 7 
 
 // ---- loading: the last forecast of every place is kept, so the app also opens without internet ----
 async function load(pl, force) {
-  const h = DATA.get(pl.id); if (h && !force && !h.offline && Date.now() - h.at < 25 * 6e4) return h; if (busy.has(pl.id)) return busy.get(pl.id);
+  const h = DATA.get(pl.id); const keep = pl.id !== 'starfront' || (h && h.has.roof) ? 25 : h && h.raw.roof === undefined ? 0 : 5; // minutes; without the roof plan Starfront is asked again sooner
+  if (h && !force && !h.offline && Date.now() - h.at < keep * 6e4) return h; if (busy.has(pl.id)) return busy.get(pl.id);
   const p = (async () => {
     try { const raw = await loadForecast(pl), d = build(raw, pl, S.model); DATA.set(pl.id, d); try { localStorage.setItem('cn.f.' + pl.id, JSON.stringify(slim(raw))); } catch (e) { for (const x of Object.keys(localStorage)) if (x.startsWith('cn.f.') && x !== 'cn.f.' + home.id) localStorage.removeItem(x); try { localStorage.setItem('cn.f.' + pl.id, JSON.stringify(slim(raw))); } catch (e2) {} } return d; }
     catch (e) { if (h) { h.offline = true; return h; } const raw = read('cn.f.' + pl.id, null); if (raw) { raw.offline = true; const d = build(raw, pl, S.model); if (d.hours.length && d.hours.at(-1).t > Date.now() + 3 * HOUR) { DATA.set(pl.id, d); return d; } } throw e; }
