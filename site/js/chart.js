@@ -63,13 +63,15 @@ export function drawChart(root, data, pl, home, o) {
 let pinned = false;
 function hide() { if (st) { $('.ck-tip', st.root).hidden = true; $('.ck-cur', st.root).hidden = true; } pinned = false; }
 function show(e) {
-  const r = $('canvas', st.box).getBoundingClientRect(), x = e.clientX - r.left, yy = e.clientY - r.top, i = Math.floor(x / st.cw), h = st.hours[i]; if (!h || yy < 0 || yy > st.Y) return hide();
+  if (!S.tip) return hide(); const r = $('canvas', st.box).getBoundingClientRect(), x = e.clientX - r.left, yy = e.clientY - r.top, i = Math.floor(x / st.cw), h = st.hours[i]; if (!h || yy < 0 || yy > st.Y) return hide();
   const row = st.rows.find(q => yy >= st.y[q.id] && yy < st.y[q.id] + st.rh), tip = $('.ck-tip', st.root), cur = $('.ck-cur', st.root);
-  const line = q => { const v = q.f(h), s = [v.t && T(v.t, v.v), v.x].filter(Boolean).join(', '); return `<tr class="${q === row ? 'on' : ''}"><td><i style="background:${v.c}"></i>${esc(T(q.n))}</td><td>${esc(s)}</td></tr>`; };
-  tip.innerHTML = `<b>${esc(date(h.t, st.pl.tz))}, ${time(h.t, st.pl.tz)}</b>${st.two ? `<small>${esc(st.home.name)}: ${esc(date(h.t, st.home.tz, { weekday: 'short' }))} ${time(h.t, st.home.tz)}</small>` : ''}<table>${st.rows.map(line).join('')}</table>`;
+  const line = q => { const v = q.f(h), s = [v.t && T(v.t, v.v), v.x].filter(Boolean).join(', '); return `<p class="${q === row ? 'on' : ''}"><i style="background:${v.c}"></i><span>${esc(T(q.n))}</span><b>${esc(s)}</b></p>`; };
+  // the popup lies in columns below the grid (or above it when there is no room), so it never covers a block
+  const cols = Math.max(1, Math.min(st.rows.length > 9 ? 4 : 3, Math.floor(st.root.clientWidth / 292))); tip.style.setProperty('--n', Math.ceil(st.rows.length / cols)); tip.style.left = '0px';
+  tip.innerHTML = `<header><b>${esc(date(h.t, st.pl.tz))}, ${time(h.t, st.pl.tz)}</b>${st.two ? `<small>${esc(st.home.name)}: ${esc(date(h.t, st.home.tz, { weekday: 'short' }))} ${time(h.t, st.home.tz)}</small>` : ''}</header><div>${st.rows.map(line).join('')}</div>`;
   tip.hidden = cur.hidden = false; const b = st.root.getBoundingClientRect(), bx = st.box.getBoundingClientRect(); cur.style.left = bx.left - b.left + i * st.cw - st.box.scrollLeft + 'px'; cur.style.width = st.cw + 'px'; cur.style.height = st.Y + 'px'; cur.style.top = bx.top - b.top + 'px';
-  const tw = tip.offsetWidth, th = tip.offsetHeight, cx = e.clientX - b.left; let L = cx + 18; if (L + tw > b.width) L = cx - tw - 18; tip.style.left = Math.max(0, Math.min(b.width - tw, L)) + 'px';
-  let top = e.clientY - th / 2; top = Math.max(8, Math.min(innerHeight - th - 8, top)); tip.style.top = top - b.top + 'px';
+  const tw = tip.offsetWidth, th = tip.offsetHeight, cx = e.clientX - b.left, L = cx - tw / 2; tip.style.left = Math.max(0, Math.min(b.width - tw, L)) + 'px';
+  const nav = $('#nav'), floor = getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().top : innerHeight, below = r.top + st.Y + 8, above = bx.top - th - 8; tip.style.top = (below + th <= floor - 4 || above < 4 ? below : above) - b.top + 'px';
 }
 export function chartEvents(root) {
   const box = $('.ck-scroll', root); let down = null;

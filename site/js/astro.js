@@ -80,6 +80,9 @@ export function altaz(o, ms, lat, lon) {
   const H = gmst(ms) + lon - o.ra, sa = sin(lat) * sin(o.dec) + cos(lat) * cos(o.dec) * cos(H);
   return { alt: Math.asin(sa) * D, az: mod(Math.atan2(-cos(o.dec) * sin(H), sin(o.dec) * cos(lat) - cos(o.dec) * sin(lat) * cos(H)) * D, 360) };
 }
+// the same, prepared for drawing thousands of fixed points at one moment: fix() once a night, turner() once a picture
+export const fix = p => ({ ra: p.ra * R, s: sin(p.dec), c: cos(p.dec) });
+export function turner(ms, lat, lon) { const l = (gmst(ms) + lon) * R, S = sin(lat), C = cos(lat); return o => { const H = l - o.ra, ch = Math.cos(H), az = Math.atan2(-o.c * Math.sin(H), o.s * C - o.c * S * ch) * D; return { alt: Math.asin(S * o.s + C * o.c * ch) * D, az: az < 0 ? az + 360 : az }; }; }
 export const sunAlt = (ms, lat, lon) => altaz(sun(ms), ms, lat, lon).alt;
 export function moonPos(ms, lat, lon) { // seen from the ground, with parallax
   const m = moon(ms), a = altaz(m, ms, lat, lon); a.alt -= Math.asin(6378.14 / m.dist) * D * cos(a.alt); a.dist = m.dist; return a;
