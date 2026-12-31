@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "window-buttons",
-  "description": "Lets the Clear Night website move, minimise, maximise and close its own window, nothing else",
+  "description": "Lets the DasiekSky website move, minimise, maximise and close its own window, nothing else",
   "windows": ["main"],
   "local": false,
   "remote": { "urls": ["https://dasiek07.github.io"] },

@@ -1,7 +1,7 @@
 import { T, lang } from './i18n.js';
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const S = { clock: 24, units: 'c', dark: -12, motion: 1, tip: 1, cmp: 1, lang: 'en' }; // settings, filled in by app.js
+export const S = { clock: 24, units: 'c', dark: -12, motion: 1, tip: 1, cmp: 1, name: 'dasiek', lang: 'en' }; // settings, filled in by app.js
 const cache = new Map();
 export function dtf(o) { const k = JSON.stringify([lang(), o]); let f = cache.get(k); if (!f) cache.set(k, f = new Intl.DateTimeFormat(lang() === 'pl' ? 'pl-PL' : 'en-GB', o)); return f; }
 const parts = (t, tz) => { const o = {}; let f = cache.get('p' + tz); if (!f) cache.set('p' + tz, f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })); for (const p of f.formatToParts(t)) o[p.type] = +p.value; return o; };

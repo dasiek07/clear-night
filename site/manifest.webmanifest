@@ -1,6 +1,6 @@
 {
-  "name": "Clear Night",
-  "short_name": "Clear Night",
+  "name": "DasiekSky",
+  "short_name": "DasiekSky",
   "description": "Weather and stargazing forecast for any place on Earth",
   "id": "./",
   "start_url": "./",
@@ -10,9 +10,9 @@
   "theme_color": "#000000",
   "categories": ["weather"],
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "logo-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "logo-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "logo-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
     { "name": "Tonight", "url": "./#tonight" },

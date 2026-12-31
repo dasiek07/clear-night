@@ -1,4 +1,6 @@
-# Clear Night
+# DasiekSky
+
+Made by Dasiek.
 
 Weather and stargazing forecast for any place on Earth. Open it at https://dasiek07.github.io/clear-night/
 
