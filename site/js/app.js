@@ -9,6 +9,7 @@ import { drawSky, domeTick } from './sky.js';
 import { drawMaps, stopMaps, mapsTick } from './maps.js';
 import { drawCompare } from './compare.js';
 import { drawWeather } from './weather.js';
+import { loadRoof } from './roof.js';
 
 const STARFRONT = { id: 'starfront', name: 'Starfront Observatories', sub: 'Rockwood, Texas, USA', lat: 31.546934, lon: -99.381944, tz: 'America/Chicago', elev: 471, fixed: 1 };
 const BIALYSTOK = { id: 'g776069', name: 'Białystok', sub: 'Podlaskie, Polska', lat: 53.13333, lon: 23.16433, tz: 'Europe/Warsaw', elev: 135, fixed: 1 };
@@ -34,7 +35,7 @@ const slim = r => r; // everything is needed offline; about 150 kB for each plac
 const msg = (t, btn) => { const m = $('#msg'); m.hidden = !t; m.innerHTML = t ? `<span>${esc(t)}</span>${btn ? `<button>${esc(T(btn))}</button>` : ''}` : ''; if (btn) $('button', m).onclick = () => refresh(true); };
 let turn = 0;
 async function refresh(force) {
-  const my = ++turn, pl = cur; if (!DATA.has(pl.id)) saved(pl); if (!DATA.has(pl.id)) msg(T('Loading the sky over {n}…', { n: pl.name }));
+  const my = ++turn, pl = cur; if (pl.id === 'starfront') loadRoof().then(() => { if (my === turn && view === 'tonight') draw(); }); if (!DATA.has(pl.id)) saved(pl); if (!DATA.has(pl.id)) msg(T('Loading the sky over {n}…', { n: pl.name }));
   if (DATA.has(pl.id)) draw(); else if (['sky', 'maps', 'settings'].includes(view)) draw();
   try { await load(pl, force); if (my !== turn) return; status(); draw(); load(home).then(() => { if (my === turn && view === 'compare') draw(); }).catch(() => {}); }
   catch (e) { if (my === turn) { msg(T('The forecast could not be loaded. Check the internet and try again.'), 'Try again'); $('#v-tonight').classList.toggle('empty', true); } }
@@ -89,7 +90,7 @@ function settings() {
   $('#v-settings').innerHTML = `<div class="set"><h1>${esc(T('Settings'))}</h1>` + row('Language', seg('lang', [['en', 'English'], ['pl', 'Polski']])) + row('Home place', `<div class="seg">${places.map(p => `<button class="btn" data-home="${esc(p.id)}" aria-pressed="${p.id === home.id}">${esc(p.name)}</button>`).join('')}</div>`) + row('Clock', seg('clock', [[24, '24-hour'], [12, '12-hour']])) + row('Units', seg('units', [['c', '°C, km/h'], ['f', '°F, mph']])) + row('Night begins when the Sun is', seg('dark', [[-12, '12° below (as Starfront)'], [-18, '18° below (full darkness)']])) + row('Moving background', seg('motion', [[1, 'On'], [0, 'Off']]))
     + row('Forecast', seg('model', [['auto', 'Automatic'], ['best', 'Best local'], ['ecmwf_ifs025', 'ECMWF'], ['gem_seamless', 'GEM'], ['icon_seamless', 'ICON'], ['gfs_seamless', 'GFS']]), esc(T('Automatic averages the clouds of four world models, which was the most accurate when checked against airport reports. GEM is the model of the original Clear Sky Chart.')))
     + row('Install the app', standalone ? `<span class="mut">${esc(T('Already installed on this device.'))}</span>` : install ? `<button class="btn" id="inst">${esc(T('Install'))}</button>` : '', standalone ? '' : esc(T('On an Android tablet: open the Chrome menu and choose Install app. On an iPad: Share, then Add to Home Screen.'))) + (window.__TAURI_INTERNALS__ ? '' : row('Windows app', `<a class="btn" href="https://github.com/dasiek07/clear-night/releases/latest" target="_blank" rel="noopener">${esc(T('Download'))}</a>`))
-    + row('Refresh', `<button class="btn" id="ref">${esc(T('Refresh'))}</button>`, d ? esc(T('Updated {t}', { t: time(d.at, home.tz) })) : '') + row('Where the data comes from', '', `Forecast and air quality: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (ECMWF, GFS, ICON, GEM, CAMS). Satellite: EUMETSAT, NOAA, JMA, <a href="https://earthdata.nasa.gov/gibs" target="_blank" rel="noopener">NASA GIBS</a>. Aurora: NOAA SWPC. Radar: <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a>. Sky cameras: their owners, from the public <a href="https://www.thomasjacquin.com/allsky-map/" target="_blank" rel="noopener">Allsky map</a>. Stars: <a href="https://github.com/ofrohn/d3-celestial" target="_blank" rel="noopener">d3-celestial</a>. Chart idea and colours: <a href="https://www.cleardarksky.com/" target="_blank" rel="noopener">Clear Sky Chart</a> by Attilla Danko. Schedule idea: <a href="https://status.starfront.space/" target="_blank" rel="noopener">Starfront Observatories</a>. Sun, Moon, planets, seeing and transparency are calculated in the app.`) + '</div>';
+    + row('Refresh', `<button class="btn" id="ref">${esc(T('Refresh'))}</button>`, d ? esc(T('Updated {t}', { t: time(d.at, home.tz) })) : '') + row('Where the data comes from', '', `Forecast and air quality: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (ECMWF, GFS, ICON, GEM, CAMS). Satellite: EUMETSAT, NOAA, JMA, <a href="https://earthdata.nasa.gov/gibs" target="_blank" rel="noopener">NASA GIBS</a>. Aurora: NOAA SWPC. Starfront roofs: the forecasts of its status page (US National Weather Service, Open-Meteo, Clear Sky Chart) and its public roof state. Radar: <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a>. Sky cameras: their owners, from the public <a href="https://www.thomasjacquin.com/allsky-map/" target="_blank" rel="noopener">Allsky map</a>. Stars: <a href="https://github.com/ofrohn/d3-celestial" target="_blank" rel="noopener">d3-celestial</a>. Chart idea and colours: <a href="https://www.cleardarksky.com/" target="_blank" rel="noopener">Clear Sky Chart</a> by Attilla Danko. Schedule idea: <a href="https://status.starfront.space/" target="_blank" rel="noopener">Starfront Observatories</a>. Sun, Moon, planets, seeing and transparency are calculated in the app.`) + '</div>';
 }
 
 // ---- stars in the background ----
@@ -112,7 +113,7 @@ addEventListener('hashchange', () => go(location.hash.slice(1), false)); addEven
 setInterval(clocks, 1000); setInterval(() => { if (!document.hidden && S.motion) twinkle(performance.now()); }, 160); // every minute: a new forecast when the old one is over 25 minutes old, on every screen, and the clock moves on
 export async function tick() {
   if (document.hidden) return; const was = DATA.get(cur.id), pl = cur, tip = $('.ck-tip:not([hidden]),.tl-tip:not([hidden])');
-  try { await load(pl); if (view === 'compare') await load(home); } catch (e) {} if (pl !== cur) return; status(); const fresh = DATA.get(cur.id) !== was;
+  try { if (pl.id === 'starfront') await loadRoof(); await load(pl); if (view === 'compare') await load(home); } catch (e) {} if (pl !== cur) return; status(); const fresh = DATA.get(cur.id) !== was;
   if (view === 'sky') fresh ? draw() : domeTick(Date.now()); else if (view === 'maps') mapsTick(DATA.get(cur.id), cur, home); else if (view === 'settings') { if (fresh) settings(); } else if (!tip) draw();
 }
 setInterval(tick, 6e4);

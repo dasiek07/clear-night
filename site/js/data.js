@@ -1,5 +1,6 @@
 // Forecast: Open-Meteo (several weather services) + own seeing, transparency and observing score.
 import { skyBrightness, HOUR, DAY } from './astro.js';
+import { roofForecast } from './roof.js';
 
 export const LEVELS = [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 150, 100];
 export const MODELS = [['ecmwf_ifs025', 'ECMWF', 'Europe'], ['gfs_seamless', 'GFS', 'USA'], ['icon_seamless', 'ICON', 'Germany'], ['gem_seamless', 'GEM', 'Canada']];
@@ -43,13 +44,14 @@ export async function loadForecast(pl) {
   const at = `latitude=${pl.lat.toFixed(4)}&longitude=${pl.lon.toFixed(4)}`, days = 'past_days=1&forecast_days=8&timeformat=unixtime&timezone=GMT';
   const lv = LEVELS.flatMap(l => ['temperature', 'wind_speed', 'wind_direction', 'geopotential_height'].map(v => `${v}_${l}hPa`));
   const cur = 'temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl';
-  const [m, air] = await Promise.all([
+  const [m, air, roof] = await Promise.all([
     calm(`${API}?${at}&hourly=${SURF}&current=${cur}&${days}`),
-    calm(`${AIR}?${at}&hourly=pm2_5,pm10,aerosol_optical_depth,dust&past_days=1&forecast_days=7&timeformat=unixtime&timezone=GMT`).catch(() => null)
+    calm(`${AIR}?${at}&hourly=pm2_5,pm10,aerosol_optical_depth,dust&past_days=1&forecast_days=7&timeformat=unixtime&timezone=GMT`).catch(() => null),
+    pl.id === 'starfront' ? roofForecast().catch(() => null) : null
   ]);
   const md = await calm(`${API}?${at}&hourly=cloud_cover,temperature_2m,relative_humidity_2m,dew_point_2m,wind_speed_10m&models=${MODELS.map(x => x[0])}&${days}`).catch(() => null);
   const up = await calm(`${API}?${at}&hourly=${lv},total_column_integrated_water_vapour&${days}`).catch(() => null);
-  return { m, up, md, air, at: Date.now() };
+  return { m, up, md, air, roof, at: Date.now() };
 }
 
 // Which forecast the clouds follow. Automatic: the average of four world models. Checked on 2026-12-30 against 2,106 hourly reports
@@ -60,7 +62,7 @@ export function build(raw, pl, want) {
   const mdl = modelFor(pl, want);
   const { m, up, md, air } = raw, H = m.hourly, elev = Math.max(0, m.elevation ?? pl.elev ?? 0);
   const idx = o => { const x = new Map(); if (o && o.hourly) o.hourly.time.forEach((t, i) => x.set(t, i)); return x; };
-  const iu = idx(up), im = idx(md), ia = idx(air), hours = [];
+  const iu = idx(up), im = idx(md), ia = idx(air), roof = raw.roof && new Map(raw.roof), hours = [];
   H.time.forEach((t, i) => {
     const g = k => H[k] ? H[k][i] : null; if (g('cloud_cover') == null) return;
     const h = { t: t * 1000, cloud: g('cloud_cover'), low: g('cloud_cover_low'), mid: g('cloud_cover_mid'), high: g('cloud_cover_high'), temp: g('temperature_2m'), feels: g('apparent_temperature'), rh: g('relative_humidity_2m'), dew: g('dew_point_2m'), pp: g('precipitation_probability'), pr: g('precipitation'), code: g('weather_code'), vis: g('visibility'), wind: g('wind_speed_10m'), wdir: g('wind_direction_10m'), gust: g('wind_gusts_10m'), uv: g('uv_index') };
@@ -81,15 +83,17 @@ export function build(raw, pl, want) {
     h.see = h.cloud > 85 ? 0 : seeingClass(h.seeing);
     h.ext = h.vapour == null ? null : extinction(h, elev); h.trans = h.cloud > 60 ? 0 : transClass(h.ext);
     h.sky = skyBrightness(h.t + HOUR / 2, pl.lat, pl.lon);
+    if (roof && roof.has(h.t)) h.roof = !!roof.get(h.t); // Starfront only
     h.score = score(h); h.clear = isClear(h);
     hours.push(h);
   });
-  return { hours, cur: m.current || null, elev, raw, pl, model: mdl, at: raw.at, offline: !!raw.offline, has: { up: !!up, md: !!md, air: !!air } };
+  return { hours, cur: m.current || null, elev, raw, pl, model: mdl, at: raw.at, offline: !!raw.offline, has: { up: !!up, md: !!md, air: !!air, roof: !!roof } };
 }
 
 // "Can you open the roof?" The rule the Starfront page uses: no storm, rain chance under 30 %, at most half the sky in cloud.
+// For Starfront itself the hour is already decided from the forecasts of that page (roof.js).
 export const isStorm = h => h.code >= 95;
-export const isClear = h => !isStorm(h) && (h.pp ?? 0) < 30 && h.cloud <= 50;
+export const isClear = h => h.roof ?? (!isStorm(h) && (h.pp ?? 0) < 30 && h.cloud <= 50);
 // 0-100, how good the hour is for stargazing (darkness counted separately)
 export function score(h) {
   if (isStorm(h) || (h.pp ?? 0) >= 60) return 0;
@@ -100,7 +104,7 @@ export function score(h) {
 // clear stretches in [a, b]; gaps under two hours are joined, stretches under one hour dropped
 export function windows(hours, a, b, ok = isClear, join = 2) {
   const out = []; for (const h of hours) { if (h.t + HOUR <= a || h.t >= b || !ok(h)) continue; const s = Math.max(a, h.t), e = Math.min(b, h.t + HOUR), l = out[out.length - 1]; if (l && s - l[1] < join * HOUR) l[1] = e; else out.push([s, e]); }
-  const l = out.filter(w => w[1] - w[0] >= HOUR), long = l.filter(w => w[1] - w[0] >= 2 * HOUR); return long.length ? long : l; // a short gap only counts when there is nothing longer
+  const l = out.filter(w => w[1] - w[0] >= HOUR), long = l.filter(w => w[1] - w[0] >= 2 * HOUR); return long.length && !hours.some(h => h.roof != null) ? long : l; // a short gap only counts when there is nothing longer
 }
 export const at = (hours, t) => { const i = Math.floor((t - hours[0]?.t) / HOUR); return hours[i] || null; };
 // value between the hours, for smooth drawing

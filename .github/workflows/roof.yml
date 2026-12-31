@@ -1,0 +1,35 @@
+# Every few minutes: is the roof at Starfront open? Their public address can be read by a browser only on their own site,
+# so this job reads it and keeps just the answer in the branch "live" (always one commit, no history).
+name: Starfront roof state
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/roof.yml']
+
+permissions:
+  contents: write
+
+concurrency: { group: starfront-roof, cancel-in-progress: false }
+
+jobs:
+  roof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read the state and keep it
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir out && cd out
+          curl -sf -m 30 --retry 2 -A 'clear-night' https://alpaca-api.tx.starfront.space/api/v1/roof/state -o ../raw.json
+          jq -ce --arg now "$(date -u +%FT%TZ)" 'if type == "array" and length > 0 then { checked: $now, open: (map(select(.is_open == true)) | length), total: length } else error("unexpected answer") end' ../raw.json > roof.json
+          cat roof.json
+          git init -q -b live
+          git add roof.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Roof state'
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" live

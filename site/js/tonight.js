@@ -3,6 +3,7 @@ import { T } from './i18n.js';
 import { $, S, esc, canvas, time, hourLabel, offset, utc, date, drawMoon, local, temp, speed } from './util.js';
 import { night, sunAlt, moonPos, moonPhase, moonCross, HOUR, DAY } from './astro.js';
 import { nightSummary, lerp, at, windows, isClear } from './data.js';
+import { roofNow } from './roof.js';
 const SKY = [[-90, 7, 9, 20], [-14, 7, 9, 20], [-11, 11, 16, 40], [-8, 19, 28, 66], [-5, 32, 46, 98], [-2, 48, 66, 124], [1, 66, 90, 146], [8, 84, 116, 172], [90, 104, 146, 200]];
 export const skyRGB = a => { const i = Math.max(1, SKY.findIndex(p => p[0] >= a)), p = SKY[i - 1], q = SKY[i], f = (a - p[0]) / (q[0] - p[0]); return [1, 2, 3].map(k => p[k] + (q[k] - p[k]) * f); };
 // smooth noise for the clouds
@@ -43,9 +44,12 @@ export function drawTonight(root, data, pl, home, o) {
   for (let t = q0; t < b; t += 9e5) { const p = local(t, pl.tz); if (p.minute || p.hour % ev) continue; const x = X(t); if (x < 6 || x > W - 6) continue; s += `<span style="left:${x}px"><i></i>${hourLabel(t, pl.tz)}${two ? `<small>${time(t, home.tz).replace(/:00/, '').replace(' ', '')}</small>` : ''}</span>`; }
   ax.innerHTML = s; ax.classList.toggle('two', two); $('.tl-home', root).textContent = two ? `${home.name}: ${utc(offset(now, home.tz))}` : '';
   // now, sky opens, sky closes
-  const A = n.darkStart ?? n.sunset ?? a, B = n.darkEnd ?? n.sunrise ?? b, sm = nightSummary(hs, n), win = n.polarDay ? [] : windows(hs, A, B), top = win.slice().sort((x, y) => (y[1] - y[0]) - (x[1] - x[0])).slice(0, 2), mk = [];
-  if (now > a && now < b) mk.push([now, 'now', T('now') + ' ' + time(now, pl.tz)]);
-  for (const w of top) { mk.push([w[0], 'open', T(sf ? 'Roof open' : 'Sky opens') + ' ' + time(w[0], pl.tz)], [w[1], 'close', T(sf ? 'Roof close' : 'Sky closes') + ' ' + time(w[1], pl.tz)]); }
+  // Starfront: the same plan as on its status page, from now on and always between -12 degrees, and the real state of the roofs
+  const plan = sf && data.has.roof, n12 = plan ? night(now, pl.lat, pl.lon, o.k, -12) : n, live = sf && !o.k ? roofNow(now) : null, inside = n12.darkStart && now >= n12.darkStart && now < n12.darkEnd;
+  const A = Math.max(n12.darkStart ?? n.sunset ?? a, plan ? now : 0), B = n12.darkEnd ?? n.sunrise ?? b, sm = nightSummary(hs, n), win = n.polarDay ? [] : A < B ? windows(hs, A, B) : [], top = win.slice().sort((x, y) => (y[1] - y[0]) - (x[1] - x[0])).slice(0, plan ? 9 : 2), mk = [];
+  if (now > a && now < b) mk.push([now, 'now', T('now') + ' ' + time(now, pl.tz) + (live && inside ? ' · ' + T(live.open ? 'roof open' : 'roof closed') : '')]);
+  if (plan && !win.length && A < B && !(live && live.open)) mk.push([(A + B) / 2, 'close', T('Roof stays closed')]);
+  for (const w of top) { if (!plan || w[0] > now) mk.push([w[0], 'open', T(sf ? 'Roof open' : 'Sky opens') + ' ' + time(w[0], pl.tz)]); mk.push([w[1], 'close', T(sf ? 'Roof close' : 'Sky closes') + ' ' + time(w[1], pl.tz)]); }
   mk.sort((x, y) => x[0] - y[0]); const mr = $('.tl-marks', root); mr.innerHTML = mk.map(m => `<span class="${m[1]}"><svg viewBox="0 0 12 8"><path d="M1 7l5-5 5 5"/></svg>${esc(m[2])}</span>`).join('');
   const ends = [-1, -1, -1]; [...mr.children].forEach((el, i) => { const x = X(mk[i][0]), w = el.offsetWidth, flip = x + w > W, l = flip ? x - w + 7 : x - 6; el.classList.toggle('flip', flip); let r = ends.findIndex(e => l > e + 10); if (r < 0) r = 2; ends[r] = l + w; el.style.left = l + 'px'; el.style.top = r * 20 + 'px'; }); mr.style.height = Math.max(1, ends.filter(e => e >= 0).length) * 20 + 'px';
   // the sentence
@@ -53,7 +57,8 @@ export function drawTonight(root, data, pl, home, o) {
   if (n.polarNight && n.darkStart) x1 = T('The Sun does not rise.') + ' ' + x1; const cur = win.find(w => now >= w[0] && now < w[1]), nx = top.find(w => w[1] > now), tt = t => '\u0001' + time(t, pl.tz) + '\u0002'; if (!n.polarDay) x1 += ' ' + (cur && inNight ? T('The sky is good now, until about {b}.', { b: tt(cur[1]) }) : nx ? T('Good sky expected from {a} to {b}.', { a: tt(nx[0]), b: tt(nx[1]) }) : T('No good stargazing hours are expected.'));
   $('.st-line', root).innerHTML = esc(x1).replaceAll('\u0001', '<b>').replaceAll('\u0002', '</b>');
   $('.st-title', root).textContent = o.k ? T('Night of {d}', { d: date(n.mid - 8 * HOUR, pl.tz, { weekday: 'long', day: 'numeric', month: 'long' }) }) : T("Tonight's schedule");
-  $('.st-note', root).innerHTML = n.polarDay ? '' : esc(T(sf ? 'Roof times are estimates from the forecast. The live state is on the Starfront page.' : 'Times are estimates from the forecast: at most half the sky in cloud and little chance of rain.')) + (sf ? ` <a href="https://status.starfront.space/" target="_blank" rel="noopener">${esc(T('Live roof state'))}</a>` : '');
+  const state = live ? `<b class="rf ${live.open ? 'on' : ''}">${esc(live.open === live.total ? T('Roofs open') : live.open ? T('{n} of {m} roofs open', { n: live.open, m: live.total }) : T('Roofs closed'))}</b> ${esc(T('at {t}', { t: time(live.t, pl.tz) }))}. ` : '';
+  $('.st-note', root).innerHTML = n.polarDay ? '' : state + esc(T(plan ? 'Roof times are worked out as on the Starfront page, which estimates them from the forecast.' : sf ? 'Roof times are estimates from the forecast. The live state is on the Starfront page.' : 'Times are estimates from the forecast: at most half the sky in cloud and little chance of rain.')) + (sf ? ` <a href="https://status.starfront.space/" target="_blank" rel="noopener">${esc(T('Starfront page'))}</a>` : '');
   $('.st-word', root).textContent = sm ? T(sm.word) + '.' : ''; $('.st-set', root).innerHTML = `${esc(T('Sunset'))} <b>${time(n.sunset, pl.tz)}</b>`; $('.st-rise', root).innerHTML = `${esc(T('Sunrise'))} <b>${time(n.sunrise, pl.tz)}</b>`; $('.st-utc', root).textContent = utc(offset(n.mid, pl.tz));
   st = { root, box, a, b, W, H, data, pl, home, two }; return n;
 }
