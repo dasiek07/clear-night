@@ -1,4 +1,4 @@
-# Builds site/data/dso.json, the targets of the Sky tab.
+# Builds site/data/targets.json, the targets of the Sky tab.
 # M, NGC and IC: OpenNGC by Mattia Verga (CC BY-SA 4.0). The others: positions and sizes from the Stellarium catalogue.
 # Use: python tools/build-dso.py <folder with NGC.csv, add.csv (OpenNGC addendum) and st-catalog.txt (Stellarium catalog.txt)>
 import csv, json, math, os, re, sys
@@ -277,7 +277,7 @@ for l in OTH:
 for k, *n in (('HCG092', "Stephan's Quintet", 'Kwintet Stephana'), ('HCG079', "Seyfert's Sextet", 'Sekstet Seyferta')): r = by[k]; add('o', 'HCG ' + k[-2:], *n, 'x', hms(r['RA']), dms(r['Dec']), con[r['Const']], None, f(r['MajAx']), .55)
 if __name__ == '__main__':
     sep = lambda a, b: math.degrees(math.acos(min(1, math.sin(math.radians(a[6])) * math.sin(math.radians(b[6])) + math.cos(math.radians(a[6])) * math.cos(math.radians(b[6])) * math.cos(math.radians(a[5] - b[5])))))
-    json.dump(out, open(os.path.join(here, '..', 'site', 'data', 'dso.json'), 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
+    json.dump(out, open(os.path.join(here, '..', 'site', 'data', 'targets.json'), 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
     print({g: sum(x[0] == g for x in out) for g in 'mnio'}, 'not found:', miss)
     bad = 0; col = {'n': 16, 'i': 17, 'm': 18}; ix = {k: {r[c].strip(): r for r in st if len(r) > c} for k, c in col.items()}
     for x in out:
